@@ -1,20 +1,23 @@
-
 name: Build ASKING CONTROL APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -25,31 +28,35 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install dependencies
+      - name: Install Dependencies
         run: npm install
 
-      - name: Setup Android
-        run: npx cap add android
+      - name: Add Android Platform
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
 
-      - name: Sync Android
+      - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Apply ASKING CONTROL icon
+      - name: Apply App Icon
         run: |
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p android/app/src/main/res/mipmap-$d
-            cp android-icon-resources/mipmap-$d/ic_launcher.png android/app/src/main/res/mipmap-$d/ic_launcher.png
-            cp android-icon-resources/mipmap-$d/ic_launcher_round.png android/app/src/main/res/mipmap-$d/ic_launcher_round.png
+            cp android-icon-resources/mipmap-$d/ic_launcher.png android/app/src/main/res/mipmap-$d/
+            cp android-icon-resources/mipmap-$d/ic_launcher_round.png android/app/src/main/res/mipmap-$d/
           done
 
       - name: Build APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ASKING-CONTROL-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
