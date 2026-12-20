@@ -1,62 +1,48 @@
-name: Build ASKING CONTROL APK
+name: Build ASKING KONTROL
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [main, master]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
 
-      - name: Install Dependencies
-        run: npm install
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
 
-      - name: Add Android Platform
+      - name: Ekstrak zip (jika project diunggah dalam bentuk zip)
         run: |
-          if [ ! -d android ]; then
-            npx cap add android
+          if ! find . -name settings.gradle -not -path './.git/*' | grep -q .; then
+            Z=$(ls *.zip | head -n 1)
+            echo "Mengekstrak: $Z"
+            unzip -o "$Z" -d project
           fi
 
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Apply App Icon
-        run: |
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p android/app/src/main/res/mipmap-$d
-            cp android-icon-resources/mipmap-$d/ic_launcher.png android/app/src/main/res/mipmap-$d/
-            cp android-icon-resources/mipmap-$d/ic_launcher_round.png android/app/src/main/res/mipmap-$d/
-          done
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Build APK
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          S=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          cd "$(dirname "$S")"
+          gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ASKING-CONTROL-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ASKING KONTROL-APK
+          path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
